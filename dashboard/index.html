@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="pt-br" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <title>Painel de Cadastro de Militares - CBMMG</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Sistema de Controle de Cadastro de Militares do Corpo de Bombeiros de Minas Gerais">
+  <meta name="keywords" content="CBMMG, Bombeiros, Militares, Cadastro, VTR, Minas Gerais">
+  <meta name="author" content="Corpo de Bombeiros Militar de Minas Gerais">
+  
+  <!-- Favicons e Web App Manifest -->
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
+  <link rel="manifest" href="assets/site.webmanifest">
+  <link rel="shortcut icon" href="assets/favicon.ico">
+  
+  <!-- PWA Meta Tags -->
+  <meta name="theme-color" content="#DC2626">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CBMMG VTR">
+  
+  <!-- Tailwind via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Alpine.js -->
+  <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- CSS Customizado CBMMG -->
+  <link rel="stylesheet" href="styles.css">
+  
+  <style>
+    .cbmmg-red { background: linear-gradient(135deg, #DC2626, #B91C1C); }
+    .cbmmg-blue { background: linear-gradient(135deg, #1E3A8A, #1E40AF); }
+    .cbmmg-yellow { background: linear-gradient(135deg, #D97706, #F59E0B); }
+    .cbmmg-dark { background: linear-gradient(135deg, #1E293B, #334155); }
+    .cbmmg-navy { background: linear-gradient(135deg, #0F172A, #1E293B); }
+    
+    /* Cores do tema escuro inspirado na imagem */
+    .dark-card { 
+      background: linear-gradient(135deg, #1E293B, #334155);
+      border: 1px solid #475569;
+      color: #F1F5F9;
+    }
+    
+    .dark-bg {
+      background: linear-gradient(135deg, #0F172A, #1E293B);
+    }
+    
+    .accent-green { color: #10B981; }
+    .accent-blue { color: #3B82F6; }
+    .accent-yellow { color: #F59E0B; }
+    .accent-red { color: #EF4444; }
+    
+    .logo-bombeiros {
+      width: 80px;
+      height: 80px;
+      background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle cx="100" cy="100" r="95" fill="%23DC2626"/><circle cx="100" cy="100" r="70" fill="%231E40AF"/><path d="M100 40 L120 80 L100 70 L80 80 Z" fill="%23FFFFFF"/><rect x="95" y="70" width="10" height="60" fill="%23F59E0B"/><circle cx="100" cy="50" r="8" fill="%23F59E0B"/></svg>') center/contain no-repeat;
+    }
+    .pulse-dot {
+      animation: pulse-dot 2s infinite;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .slide-up {
+      animation: slideUp 0.5s ease-out;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    /* Customização para texto em cards escuros */
+    .dark-card .text-gray-600 { color: #94A3B8; }
+    .dark-card .text-gray-500 { color: #64748B; }
+    .dark-card .text-gray-800 { color: #F1F5F9; }
+    .dark-card .text-gray-900 { color: #F8FAFC; }
+  </style>
+</head>
+<body class="dark-bg h-full" x-data="dashboard()">
+  <main class="container mx-auto p-4 max-w-7xl">
+    <!-- Cabeçalho com Logo -->
+    <header class="mb-8 text-center">
+      <div class="flex items-center justify-center mb-4">
+        <div class="mr-4">
+          <img src="img/bombeiro.png" alt="bombeiros" width="80" height="80">
+        </div>
+        <div>
+          <h1 class="text-3xl font-bold text-slate-100">Painel de Cadastro de Militares em Unidades</h1>
+          <h2 class="text-xl font-semibold text-red-400">Corpo de Bombeiros Militar de Minas Gerais</h2>
+          <div class="flex items-center justify-center mt-2">
+            <div class="pulse-dot w-3 h-3 bg-green-500 rounded-full mr-2" x-show="isConnected"></div>
+            <div class="pulse-dot w-3 h-3 bg-red-500 rounded-full mr-2" x-show="!isConnected"></div>
+            <span class="text-sm text-slate-300" x-text="isConnected ? 'Sistema Conectado' : 'Desconectado'"></span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Status Cards -->
+    <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
+      <div class="dark-card shadow-lg rounded-xl p-6 border-l-4 border-blue-400 slide-up">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-sm font-medium text-slate-400">Militares Processados</p>
+            <p class="text-3xl font-bold text-slate-100" x-text="aggregates.militares_processados || 0"></p>
+            <p class="text-xs text-slate-500" x-text="formatPercent(aggregates.militares_processados || 0, aggregates.total_militares) + '% do total'"></p>
+          </div>
+          <div class="bg-blue-900 p-3 rounded-full">
+            <i class="fas fa-users text-blue-400 text-xl"></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="dark-card shadow-lg rounded-xl p-6 border-l-4 border-green-400 slide-up">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-sm font-medium text-slate-400">Sucessos</p>
+            <p class="text-3xl font-bold accent-green" x-text="aggregates.processamentos_ok || 0"></p>
+            <p class="text-xs text-slate-500" x-text="formatPercent(aggregates.processamentos_ok || 0, aggregates.total_processamentos || 1) + '% de aprovação'"></p>
+          </div>
+          <div class="bg-green-900 p-3 rounded-full">
+            <i class="fas fa-check-circle text-green-400 text-xl"></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="dark-card shadow-lg rounded-xl p-6 border-l-4 border-red-400 slide-up">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-sm font-medium text-slate-400">Erros</p>
+            <p class="text-3xl font-bold accent-red" x-text="aggregates.total_erros"></p>
+            <p class="text-xs text-slate-500" x-text="formatPercent(aggregates.total_erros || 0, aggregates.total_processamentos || 1) + '% de rejeição'"></p>
+          </div>
+          <div class="bg-red-900 p-3 rounded-full">
+            <i class="fas fa-exclamation-triangle text-red-400 text-xl"></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="dark-card shadow-lg rounded-xl p-6 border-l-4 border-yellow-400 slide-up">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-sm font-medium text-slate-400">Unidades</p>
+            <p class="text-3xl font-bold accent-yellow" x-text="aggregates.unidades_ok + '/' + aggregates.total_unidades"></p>
+            <p class="text-xs text-slate-500" x-text="formatPercent(aggregates.unidades_ok, aggregates.total_unidades) + '% cobertas'"></p>
+          </div>
+          <div class="bg-yellow-900 p-3 rounded-full">
+            <i class="fas fa-building text-yellow-400 text-xl"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Métricas Avançadas -->
+    <div class="grid gap-6 lg:grid-cols-3 mb-8">
+      <!-- Progresso Geral -->
+      <div class="lg:col-span-2 dark-card shadow-lg rounded-xl p-6">
+        <h3 class="text-lg font-semibold mb-4 flex items-center text-slate-100">
+          <i class="fas fa-chart-line mr-2 text-blue-400"></i>
+          Progresso Geral
+        </h3>
+        <div class="space-y-4">
+          <!-- Militares -->
+          <div>
+            <div class="flex justify-between text-sm mb-1">
+              <span class="text-slate-300">Militares Processados</span>
+              <span class="text-slate-300" x-text="(aggregates.militares_processados || 0) + '/' + aggregates.total_militares"></span>
+            </div>
+            <div class="w-full bg-slate-700 rounded-full h-3">
+              <div class="cbmmg-blue h-3 rounded-full transition-all duration-500" 
+                   :style="`width: ${formatPercent(aggregates.militares_processados || 0, aggregates.total_militares)}%`"></div>
+            </div>
+            <span class="text-xs text-slate-500" x-text="formatPercent(aggregates.militares_processados || 0, aggregates.total_militares) + '% concluído'"></span>
+          </div>
+          
+          <!-- Taxa de Sucesso -->
+          <div>
+            <div class="flex justify-between text-sm mb-1">
+              <span class="text-slate-300">Taxa de Sucesso</span>
+              <span class="text-slate-300" x-text="(aggregates.processamentos_ok || 0) + '/' + (aggregates.total_processamentos || 0)"></span>
+            </div>
+            <div class="w-full bg-slate-700 rounded-full h-3">
+              <div class="bg-gradient-to-r from-green-500 to-green-400 h-3 rounded-full transition-all duration-500" 
+                   :style="`width: ${formatPercent(aggregates.processamentos_ok || 0, aggregates.total_processamentos || 1)}%`"></div>
+            </div>
+            <span class="text-xs text-slate-500" x-text="formatPercent(aggregates.processamentos_ok || 0, aggregates.total_processamentos || 1) + '% de aprovação'"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Estatísticas em Tempo Real -->
+      <div class="dark-card shadow-lg rounded-xl p-6">
+        <h3 class="text-lg font-semibold mb-4 flex items-center text-slate-100">
+          <i class="fas fa-tachometer-alt mr-2 text-green-400"></i>
+          Tempo Real
+        </h3>
+        <div class="space-y-3">
+          <div class="flex justify-between">
+            <span class="text-sm text-slate-400">Última Atualização</span>
+            <span class="text-sm font-medium text-slate-200" x-text="lastUpdate"></span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-sm text-slate-400">Tempo Estimado</span>
+            <span class="text-sm font-medium text-orange-400" x-text="estimatedTime"></span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-sm text-slate-400">Status do Bot</span>
+            <span class="text-sm font-medium" x-bind:class="botStatus === 'Ativo' ? 'text-green-400' : 'text-red-400'" x-text="botStatus"></span>
+          </div>
+          <!-- Botão de teste temporário -->
+          <div class="flex justify-between mt-2">
+            <button x-on:click="testEstimatedTime()" class="text-xs bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded">
+              Testar Tempo
+            </button>
+            <span class="text-xs text-slate-400">Debug: <span x-text="estimatedTime"></span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gráficos -->
+    <div class="grid gap-6 lg:grid-cols-2 mb-8">
+      <div class="dark-card shadow-lg rounded-xl p-6">
+        <h3 class="text-lg font-semibold mb-4 flex items-center text-slate-100">
+          <i class="fas fa-chart-pie mr-2 text-purple-400"></i>
+          Distribuição de Resultados
+        </h3>
+        <canvas id="donut"></canvas>
+      </div>
+
+      <div class="dark-card shadow-lg rounded-xl p-6">
+        <h3 class="text-lg font-semibold mb-4 flex items-center text-slate-100">
+          <i class="fas fa-chart-bar mr-2 text-red-400"></i>
+          Tipos de Erro
+        </h3>
+        <canvas id="bar"></canvas>
+      </div>
+    </div>
+
+    <!-- Timeline de Atividades -->
+    <div class="dark-card shadow-lg rounded-xl p-6 mb-8">
+      <h3 class="text-lg font-semibold mb-4 flex items-center text-slate-100">
+        <i class="fas fa-clock mr-2 text-indigo-400"></i>
+        Timeline de Atividades
+      </h3>
+      <div class="max-h-64 overflow-y-auto">
+        <template x-for="activity in recentActivities" :key="activity.id">
+          <div class="flex items-start space-x-3 mb-3 last:mb-0">
+            <div class="flex-shrink-0">
+              <div class="w-2 h-2 rounded-full" 
+                   :class="activity.type === 'success' ? 'bg-green-500' : 'bg-red-500'"></div>
+            </div>
+            <div class="flex-1">
+              <p class="text-sm text-slate-300" x-text="activity.message"></p>
+              <p class="text-xs text-slate-500" x-text="activity.time"></p>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Tabela de Erros Recentes -->
+    <div class="dark-card shadow-lg rounded-xl p-6">
+      <div class="flex justify-between items-center mb-4">
+        <div>
+          <h3 class="text-lg font-semibold flex items-center text-slate-100">
+            <i class="fas fa-list mr-2 text-red-400"></i>
+            Erros Recentes
+          </h3>
+          <p class="text-xs text-slate-400 mt-1">Exibindo os últimos 10 erros • Use "Exportar" para baixar todos os registros em Excel ou CSV</p>
+        </div>
+        <div class="relative" x-data="{ exportOpen: false }">
+          <button class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center"
+                  @click="exportOpen = !exportOpen">
+            <i class="fas fa-download mr-1"></i>
+            Exportar Todos
+            <i class="fas fa-chevron-down ml-1 text-xs"></i>
+          </button>
+          
+          <div x-show="exportOpen" 
+               @click.away="exportOpen = false"
+               x-transition:enter="transition ease-out duration-100"
+               x-transition:enter-start="opacity-0 scale-95"
+               x-transition:enter-end="opacity-100 scale-100"
+               x-transition:leave="transition ease-in duration-75"
+               x-transition:leave-start="opacity-100 scale-100"
+               x-transition:leave-end="opacity-0 scale-95"
+               class="absolute right-0 mt-2 w-64 bg-slate-700 rounded-md shadow-lg z-10 border border-slate-600">
+            <div class="py-1">
+              <a href="#" 
+                 @click.prevent="exportData('excel'); exportOpen = false"
+                 class="block px-4 py-2 text-sm text-slate-100 hover:bg-slate-600 transition-colors">
+                <i class="fas fa-file-excel mr-2 text-green-400"></i>
+                Excel (.xlsx)
+                <span class="block text-xs text-slate-400">Melhor para análise (até 1M registros)</span>
+              </a>
+              <a href="#" 
+                 @click.prevent="exportData('csv'); exportOpen = false"
+                 class="block px-4 py-2 text-sm text-slate-100 hover:bg-slate-600 transition-colors">
+                <i class="fas fa-file-csv mr-2 text-blue-400"></i>
+                CSV (.csv)
+                <span class="block text-xs text-slate-400">Mais eficiente para grandes volumes</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-700 border-b border-slate-600">
+            <tr>
+              <th class="px-4 py-3 text-left font-semibold text-slate-200">Militar</th>
+              <th class="px-4 py-3 text-left font-semibold text-slate-200">Unidade</th>
+              <th class="px-4 py-3 text-left font-semibold text-slate-200">Tipo do Erro</th>
+              <th class="px-4 py-3 text-left font-semibold text-slate-200">Horário</th>
+              <th class="px-4 py-3 text-left font-semibold text-slate-200">Status</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-600">
+            <template x-for="err in ultimosErrosLimitados" :key="err.ts + (err.militar || 'unknown')">
+              <tr class="hover:bg-slate-700 transition-colors">
+                <td class="px-4 py-3 text-slate-300" x-text="err.militar || 'N/A'"></td>
+                <td class="px-4 py-3 text-slate-300" x-text="err.unidade"></td>
+                <td class="px-4 py-3">
+                  <span class="px-2 py-1 rounded-full text-xs font-medium bg-red-900 text-red-200" 
+                        x-text="formatErrorType(err.status)"></span>
+                </td>
+                <td class="px-4 py-3 text-slate-400" x-text="formatTs(err.ts)"></td>
+                <td class="px-4 py-3">
+                  <i class="fas fa-exclamation-circle text-red-400"></i>
+                </td>
+              </tr>
+            </template>
+            <tr x-show="ultimosErrosLimitados.length === 0">
+              <td colspan="5" class="px-4 py-8 text-center text-slate-400">
+                <i class="fas fa-check-circle text-green-400 text-2xl mb-2"></i>
+                <p>Nenhum erro registrado até o momento!</p>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Alpine Component -->
+  <script>
+    function dashboard() {
+      const donutCtx = document.getElementById('donut').getContext('2d');
+      const barCtx   = document.getElementById('bar').getContext('2d');
+
+      // Configurações dos gráficos com cores CBMMG
+      const donutChart = new Chart(donutCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Sucessos', 'Erros'],
+          datasets: [{
+            data: [0, 0],
+            backgroundColor: ['#10B981', '#EF4444'],
+            borderColor: ['#059669', '#DC2626'],
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { 
+              position: 'bottom',
+              labels: { 
+                font: { size: 14 },
+                color: '#F1F5F9'
+              }
+            },
+            tooltip: {
+              callbacks: {
+                label: (context) => {
+                  const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                  const percentage = ((context.raw / total) * 100).toFixed(1);
+                  return `${context.label}: ${context.raw} (${percentage}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      const barChart = new Chart(barCtx, {
+        type: 'bar',
+        data: { 
+          labels: [], 
+          datasets: [{ 
+            label: 'Quantidade de Erros',
+            data: [],
+            backgroundColor: '#EF4444',
+            borderColor: '#DC2626',
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { 
+              display: false,
+              labels: { color: '#F1F5F9' }
+            }
+          },
+          scales: { 
+            y: { 
+              beginAtZero: true,
+              grid: { color: '#475569' },
+              ticks: { color: '#94A3B8' }
+            },
+            x: {
+              grid: { color: '#475569' },
+              ticks: { color: '#94A3B8' }
+            }
+          }
+        }
+      });
+
+      return {
+        aggregates: {
+          militares_processados: 0, processamentos_ok: 0, total_processamentos: 0, total_erros: 0,
+          unidades_ok: 0, total_militares: 5000, total_unidades: 142, 
+          ultimos_erros: [], tipos_erros: {}
+        },
+        isConnected: false,
+        lastUpdate: 'Nunca',
+        estimatedTime: 'Calculando...',
+        botStatus: 'Aguardando',
+        recentActivities: [],
+
+        // Computed properties
+        get ultimosErrosLimitados() {
+          return (this.aggregates.ultimos_erros || []).slice(0, 10);
+        },
+
+        formatPercent(value, total) {
+          if (!total || total === 0) return 0;
+          return Math.round((value / total) * 100);
+        },
+
+        formatErrorType(status) {
+          const errorTypes = {
+            'erro_usuario_desativado': 'Usuário Desativado',
+            'erro_cpf_invalido': 'Dados Inválidos', 
+            'erro_usuario_nao_cadastrado': 'Usuário Não Cadastrado',
+            'erro_cancelado': 'Erro de Unidade'
+          };
+          return errorTypes[status] || status.replace('erro_', '').replace('_', ' ');
+        },
+
+        updateBotStatus() {
+          const now = new Date();
+          
+          // Se recebeu primeiro processamento, marcar como ativo
+          if (this.firstProcessingTime) {
+            const timeSinceLastUpdate = this.lastUpdate !== 'Nunca' ? 
+              (now - new Date()) / 1000 : 999; // Se nunca atualizou, assumir muito tempo
+              
+            // Considerar ativo se recebeu updates recentes (últimos 60 segundos)
+            if (this.lastUpdate !== 'Nunca') {
+              const lastUpdateTime = new Date();
+              const parts = this.lastUpdate.split(':');
+              if (parts.length === 3) {
+                lastUpdateTime.setHours(parseInt(parts[0]), parseInt(parts[1]), parseInt(parts[2]));
+                const timeDiff = (now - lastUpdateTime) / 1000;
+                
+                if (timeDiff < 60) {
+                  this.botStatus = 'Ativo';
+                } else if (timeDiff < 300) { // 5 minutos
+                  this.botStatus = 'Lento';
+                } else {
+                  this.botStatus = 'Inativo';
+                }
+              } else {
+                this.botStatus = 'Inativo';
+              }
+            } else {
+              this.botStatus = 'Aguardando';
+            }
+          } else {
+            this.botStatus = 'Aguardando';
+          }
+        },
+
+        addActivity(type, message) {
+          this.recentActivities.unshift({
+            id: Date.now(),
+            type: type,
+            message: message,
+            time: new Date().toLocaleTimeString('pt-BR')
+          });
+          
+          // Manter apenas os últimos 50 registros
+          if (this.recentActivities.length > 50) {
+            this.recentActivities = this.recentActivities.slice(0, 50);
+          }
+        },
+
+        testEstimatedTime() {
+          console.log('Teste: valor atual de estimatedTime:', this.estimatedTime);
+          this.estimatedTime = 'TESTE: ' + new Date().toLocaleTimeString();
+          console.log('Teste: novo valor de estimatedTime:', this.estimatedTime);
+          this.$nextTick(() => {
+            console.log('Teste: após $nextTick, valor:', this.estimatedTime);
+          });
+        },
+
+        async exportData(format = 'excel') {
+          try {
+            // Usar IP fixo para a API
+            const apiHost = '10.24.46.20:8000';
+            
+            // Determina a URL e extensão baseado no formato
+            const endpoint = format === 'csv' ? '/export/csv' : '/export';
+            const extension = format === 'csv' ? 'csv' : 'xlsx';
+            
+            this.addActivity('info', `Iniciando exportação ${format.toUpperCase()}...`);
+            
+            const response = await fetch(`http://${apiHost}${endpoint}`);
+            if (response.ok) {
+              const blob = await response.blob();
+              const url = window.URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `relatorio_militares_${new Date().toISOString().split('T')[0]}.${extension}`;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              window.URL.revokeObjectURL(url);
+              
+              this.addActivity('success', `Relatório completo ${format.toUpperCase()} exportado com sucesso (todos os registros)`);
+            } else {
+              throw new Error(`Erro HTTP: ${response.status}`);
+            }
+          } catch (error) {
+            console.error('Erro ao exportar:', error);
+            this.addActivity('error', `Erro ao exportar relatório ${format.toUpperCase()}: ${error.message}`);
+          }
+        },
+
+        init() {
+          // Aguardar um pouco antes de conectar para garantir que a página carregou
+          setTimeout(() => this.initWebSocket(), 1000);
+          
+          // Atualizar status a cada minuto
+          setInterval(() => {
+            this.updateBotStatus();
+          }, 60000);
+        },
+
+        connectToWebSocket(wsUrl) {
+          const ws = new WebSocket(wsUrl);
+          
+          ws.onopen = () => {
+            console.log('WebSocket conectado com sucesso!');
+            this.isConnected = true;
+            this.addActivity('success', 'Conexão WebSocket estabelecida');
+            };
+            
+            ws.onmessage = evt => {
+              console.log('Mensagem recebida do WebSocket:', evt.data);
+              const data = JSON.parse(evt.data);
+              const oldProcessedTotal = (this.aggregates.processamentos_ok || 0) + (this.aggregates.total_erros || 0);
+              
+              this.aggregates = data;
+              this.lastUpdate = new Date().toLocaleTimeString('pt-BR');
+              
+              // Atualizar tempo estimado diretamente da API com debug
+              console.log('Tempo estimado recebido da API:', data.tempo_estimado);
+              this.estimatedTime = data.tempo_estimado || 'Calculando...';
+              console.log('Tempo estimado atualizado para:', this.estimatedTime);
+              
+              // Forçar atualização do DOM
+              this.$nextTick(() => {
+                console.log('Valor final do estimatedTime:', this.estimatedTime);
+              });
+              
+              // Detectar novos processamentos
+              const newProcessedTotal = (data.processamentos_ok || 0) + (data.total_erros || 0);
+              if (newProcessedTotal > oldProcessedTotal) {
+                const newProcessed = newProcessedTotal - oldProcessedTotal;
+                this.addActivity('success', `${newProcessed} processamento(s) concluído(s)`);
+              }
+              
+              // Detectar novos erros
+              if (data.ultimos_erros && data.ultimos_erros.length > 0) {
+                const latestError = data.ultimos_erros[0];
+                if (new Date(latestError.ts * 1000) > new Date(Date.now() - 5000)) {
+                  this.addActivity('error', `Erro: ${this.formatErrorType(latestError.status)} - ${latestError.militar || 'Militar não identificado'}`);
+                }
+              }
+              
+              this.updateBotStatus();
+              
+              // Atualizar gráficos
+              donutChart.data.datasets[0].data = [data.processamentos_ok || 0, data.total_erros || 0];
+              donutChart.update('none');
+              
+              const errorLabels = Object.keys(data.tipos_erros || {}).map(key => this.formatErrorType(key));
+              barChart.data.labels = errorLabels;
+              barChart.data.datasets[0].data = Object.values(data.tipos_erros || {});
+              barChart.update('none');
+            };
+            
+            ws.onclose = (event) => {
+              console.log('WebSocket fechado. Código:', event.code, 'Razão:', event.reason);
+              this.isConnected = false;
+              this.addActivity('error', `Conexão WebSocket perdida (${event.code}), reconectando...`);
+              
+              // Reconectar após 3 segundos
+              setTimeout(() => this.initWebSocket(), 3000);
+            };
+            
+            ws.onerror = (error) => {
+              console.error('Erro no WebSocket:', error);
+              this.isConnected = false;
+              this.addActivity('error', 'Erro na conexão WebSocket - verificando configuração...');
+            };
+        },
+
+        initWebSocket() {
+          // Detectar protocolo automaticamente baseado na página atual
+          const isHttps = window.location.protocol === 'https:';
+          const protocol = isHttps ? 'wss:' : 'ws:';
+          
+          // Usar host baseado no ambiente
+          let wsUrl;
+          if (window.location.hostname === 'cadastrovtr.bombeiros.mg.gov.br' || isHttps) {
+            // Para HTTPS, usar o mesmo host da página com proxy NGINX
+            wsUrl = `${protocol}//${window.location.host}/api/ws`;
+            console.log('Tentando conectar WebSocket via NGINX em:', wsUrl);
+          } else {
+            // Para HTTP local, usar IP direto
+            wsUrl = `${protocol}//10.24.46.20:8000/ws`;
+            console.log('Tentando conectar WebSocket diretamente em:', wsUrl);
+          }
+          
+          this.connectToWebSocket(wsUrl);
+
+          // Aguardar um pouco antes de conectar para garantir que a página carregou
+          setTimeout(connectWebSocket, 1000);
+          
+          // Atualizar status a cada minuto
+          setInterval(() => {
+            this.updateBotStatus();
+          }, 60000);
+        },
+
+        formatTs(ts) {
+          return new Date(ts * 1000).toLocaleString('pt-BR');
+        }
+      };
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "Painel de Cadastro de Militares - CBMMG",
+  "short_name": "CBMMG VTR",
+  "description": "Sistema de Controle de Cadastro de Militares do Corpo de Bombeiros de Minas Gerais",
+  "icons": [
+    {
+      "src": "assets/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "theme_color": "#DC2626",
+  "background_color": "#0F172A",
+  "display": "standalone",
+  "start_url": "/",
+  "orientation": "portrait-primary"
+}

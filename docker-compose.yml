@@ -1,0 +1,72 @@
+services:
+  # API - deve subir primeiro
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+      args:
+        http_proxy: ${http_proxy}
+        https_proxy: ${https_proxy}
+    container_name: bot-api
+    ports:
+      - "8000:8000"
+    environment:
+      - DB_PATH=/app/data/events.db
+      - TOTAL_MILITARES=${TOTAL_MILITARES:-5000}
+      - TOTAL_UNIDADES=${TOTAL_UNIDADES:-142}
+    volumes:
+      - api_data:/app/data
+      - ./robot/database.json:/app/database.json:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # Dashboard - servidor web para o painel
+  dashboard:
+    image: nginx:alpine
+    container_name: bot-dashboard
+    ports:
+      - "3000:80"
+    volumes:
+      - ./dashboard:/usr/share/nginx/html:ro
+      - ./dashboard/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Bot - só inicia após API estar saudável
+  # robot-c3270:
+  #   build:
+  #     context: ./robot
+  #     dockerfile: Dockerfile
+  #     args:
+  #       http_proxy: ${http_proxy}
+  #       https_proxy: ${https_proxy}
+  #   container_name: robot-c3270
+  #   network_mode: host
+  #   env_file:
+  #     - .env
+  #   environment:
+  #     - API_BASE_URL=http://localhost:8000
+  #     - NO_PROXY=localhost,127.0.0.1,10.24.0.0/16,172.0.0.0/8,api
+  #     - DATABASE_FILE=database.json
+  #     - CHECKPOINT_FILE=checkpoint.json
+  #   depends_on:
+  #     api:
+  #       condition: service_healthy
+  #   restart: "no"
+  #   volumes:
+  #     - robot_data:/app/data
+  #     - ./robot/database.json:/app/database.json:ro
+  #     - ./robot/planilhas:/app/planilhas:ro
+
+volumes:
+  api_data:
+    driver: local
+  robot_data:
+    driver: local
